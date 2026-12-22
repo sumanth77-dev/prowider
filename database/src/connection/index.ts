@@ -60,12 +60,59 @@ export async function checkTransactionSupport(): Promise<boolean> {
   if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
     return false;
   }
+
+  // 1. Check live MongoDB driver topology description first (works even on restricted Atlas roles)
   try {
-    const hello = await mongoose.connection.db.admin().command({ hello: 1 });
-    return Boolean(hello.setName || hello.msg === 'isdbgrid');
+    const client = mongoose.connection.getClient() as unknown as {
+      topology?: {
+        description?: {
+          type?: string;
+          setName?: string | null;
+          logicalSessionTimeoutMinutes?: number | null;
+        };
+      };
+    };
+    const desc = client?.topology?.description;
+    if (desc) {
+      const supportsTopology =
+        desc.type === 'ReplicaSetWithPrimary' ||
+        desc.type === 'Sharded' ||
+        Boolean(desc.setName);
+      if (supportsTopology && desc.logicalSessionTimeoutMinutes != null) {
+        return true;
+      }
+    }
   } catch {
-    return false;
+    // Fall through to explicit server command checks
   }
+
+  // 2. Explicitly query `hello` on admin DB, falling back to connected DB
+  const commands = [{ hello: 1 }, { ismaster: 1 }];
+  for (const cmd of commands) {
+    try {
+      const res = await mongoose.connection.db.admin().command(cmd);
+      if (
+        (res.setName || res.msg === 'isdbgrid') &&
+        res.logicalSessionTimeoutMinutes != null
+      ) {
+        return true;
+      }
+    } catch {
+      try {
+        const res = await mongoose.connection.db.command(cmd);
+        if (
+          (res.setName || res.msg === 'isdbgrid') &&
+          res.logicalSessionTimeoutMinutes != null
+        ) {
+          return true;
+        }
+      } catch {
+        // Try next command
+      }
+    }
+  }
+
+  return false;
 }
 
 export interface TransactionRetryOptions {

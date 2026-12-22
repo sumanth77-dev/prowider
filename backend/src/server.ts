@@ -1,4 +1,6 @@
-import 'dotenv/config';
+import { loadBackendEnv } from './config/loadEnv';
+loadBackendEnv();
+
 import {
   checkTransactionSupport,
   connectDatabase,
@@ -27,8 +29,15 @@ async function bootstrap(): Promise<void> {
   await ensureIndexes();
 
   // Idempotently ensure base services, providers, and optional configured admin exist
+  if (!env.ADMIN_PASSWORD) {
+    logger.warn('admin_password_not_configured', {
+      message:
+        'ADMIN_PASSWORD is not configured (or is still a placeholder). Set ADMIN_PASSWORD in backend/.env to seed the evaluator login account.',
+    });
+  }
+
   await seedDatabase({
-    adminEmail: env.ADMIN_EMAIL,
+    adminEmail: env.ADMIN_PASSWORD ? env.ADMIN_EMAIL : undefined,
     adminPassword: env.ADMIN_PASSWORD,
     adminName: env.ADMIN_NAME,
   });

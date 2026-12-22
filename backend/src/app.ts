@@ -55,8 +55,8 @@ export function createApp(): Express {
   app.use(
     express.json({
       limit: '100kb',
-      verify: (req, _res, buf) => {
-        (req as express.Request).rawBody = Buffer.from(buf);
+      verify: (req: express.Request, _res: express.Response, buf: Buffer) => {
+        req.rawBody = Buffer.from(buf);
       },
     })
   );

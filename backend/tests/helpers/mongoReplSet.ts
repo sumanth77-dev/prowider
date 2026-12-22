@@ -3,7 +3,7 @@ import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
-import mongoose from 'mongoose';
+import { mongoose } from '@prowider/database';
 
 export interface TestMongoHandle {
   uri: string;
