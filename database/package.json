@@ -1,0 +1,31 @@
+{
+  "name": "@prowider/database",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared MongoDB connection, Mongoose schemas, indexes, migrations, and seeds for Prowider",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "migrate": "node dist/migrations/run.js",
+    "seed": "node dist/seeds/run.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "mongoose": "^8.12.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.13.9",
+    "typescript": "^5.8.2"
+  }
+}

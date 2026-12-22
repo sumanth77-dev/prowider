@@ -1,0 +1,29 @@
+{
+  "name": "prowider",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prowider — Lead Generation and Automatic Distribution System",
+  "workspaces": [
+    "database",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "build:db": "npm run build --workspace=@prowider/database",
+    "build:backend": "npm run build --workspace=@prowider/backend",
+    "build:frontend": "npm run build --workspace=@prowider/frontend",
+    "build": "npm run build:db && npm run build:backend && npm run build:frontend",
+    "dev:backend": "npm run dev --workspace=@prowider/backend",
+    "dev:frontend": "npm run dev --workspace=@prowider/frontend",
+    "dev": "npm run build:db && npm run dev:backend",
+    "lint": "npm run lint --workspace=@prowider/database && npm run lint --workspace=@prowider/backend && npm run lint --workspace=@prowider/frontend",
+    "typecheck": "npm run typecheck --workspace=@prowider/database && npm run typecheck --workspace=@prowider/backend && npm run typecheck --workspace=@prowider/frontend",
+    "test": "npm run test --workspace=@prowider/backend",
+    "db:migrate": "npm run migrate --workspace=@prowider/database",
+    "db:seed": "npm run seed --workspace=@prowider/database"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
