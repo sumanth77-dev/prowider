@@ -55,6 +55,22 @@ const envSchema = z.object({
       message: 'ADMIN_PASSWORD must be at least 8 characters when provided',
     }),
   ADMIN_NAME: z.string().default('Evaluator Admin'),
+  EVALUATION_ACCESS_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  EVALUATION_ACCESS_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => (isPlaceholder(v) ? undefined : v?.trim()))
+    .refine((v) => v === undefined || v.length >= 24, {
+      message: 'EVALUATION_ACCESS_TOKEN must be at least 24 characters when provided',
+    }),
+  EVALUATION_TOKEN_EXPIRES_AT: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  EVALUATION_SESSION_TTL: z.string().default('8h'),
   NOTIFICATION_WORKER_ENABLED: z
     .string()
     .optional()

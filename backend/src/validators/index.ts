@@ -11,6 +11,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(200),
 });
 
+export const evaluatorSessionSchema = z.object({
+  token: z.string().trim().min(16, 'Invalid evaluation access token').max(256),
+});
+
+export const createEvaluationTokenSchema = z.object({
+  label: z.string().trim().min(2).max(120).default('Internship Evaluation Demo'),
+  expiresInDays: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 export const createLeadSchema = z.object({
   customerName: z
     .string()

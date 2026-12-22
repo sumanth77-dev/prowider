@@ -15,14 +15,23 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export async function getDashboardSummary() {
+export async function getDashboardSummary(options: { demoOnly?: boolean } = {}) {
+  const leadMatch = options.demoOnly ? [{ $match: { isDemo: true } }] : [];
+  const demoLeadIds = options.demoOnly
+    ? await LeadModel.find({ isDemo: true }).distinct('_id')
+    : null;
+  const failedNotifFilter = demoLeadIds
+    ? { status: NOTIFICATION_STATUSES.FAILED, leadId: { $in: demoLeadIds } }
+    : { status: NOTIFICATION_STATUSES.FAILED };
+
   const [leadCounts, activeProvidersCount, failedNotificationsCount, services, states] =
     await Promise.all([
       LeadModel.aggregate<{ _id: string; count: number }>([
+        ...leadMatch,
         { $group: { _id: '$allocationStatus', count: { $sum: 1 } } },
       ]),
       ProviderModel.countDocuments({ isActive: true }),
-      NotificationModel.countDocuments({ status: NOTIFICATION_STATUSES.FAILED }),
+      NotificationModel.countDocuments(failedNotifFilter),
       ServiceModel.find({ isActive: true }).select('_id code name').sort({ code: 1 }).lean(),
       AllocationStateModel.find().select('serviceId rotationCursor lastAssignedProviderCodes updatedAt').lean(),
     ]);
@@ -62,6 +71,7 @@ export async function getDashboardSummary() {
 export async function getProvidersOverview(filters: {
   search?: string;
   serviceId?: string;
+  demoOnly?: boolean;
 }) {
   const providerQuery: Record<string, unknown> = {};
 
@@ -94,6 +104,20 @@ export async function getProvidersOverview(filters: {
     count: number;
   }>([
     { $match: { providerId: { $in: providerIds } } },
+    ...(filters.demoOnly
+      ? [
+          {
+            $lookup: {
+              from: 'leads',
+              localField: 'leadId',
+              foreignField: '_id',
+              as: 'lead',
+            },
+          },
+          { $unwind: '$lead' },
+          { $match: { 'lead.isDemo': true } },
+        ]
+      : []),
     { $group: { _id: '$providerId', count: { $sum: 1 } } },
   ]);
 
@@ -118,6 +142,20 @@ export async function getProvidersOverview(filters: {
     count: number;
   }>([
     { $match: { $or: periodMatchOr } },
+    ...(filters.demoOnly
+      ? [
+          {
+            $lookup: {
+              from: 'leads',
+              localField: 'leadId',
+              foreignField: '_id',
+              as: 'lead',
+            },
+          },
+          { $unwind: '$lead' },
+          { $match: { 'lead.isDemo': true } },
+        ]
+      : []),
     { $group: { _id: '$providerId', count: { $sum: 1 } } },
   ]);
 
@@ -165,6 +203,7 @@ export async function getProviderLeads(
     limit: number;
     search?: string;
     serviceId?: string;
+    demoOnly?: boolean;
   }
 ) {
   const providerExists = await ProviderModel.exists({ _id: providerId });
@@ -195,6 +234,7 @@ export async function getProviderLeads(
       },
     },
     { $unwind: '$lead' },
+    ...(options.demoOnly ? [{ $match: { 'lead.isDemo': true } }] : []),
     {
       $lookup: {
         from: 'services',
@@ -279,12 +319,19 @@ export async function getProviderLeads(
   };
 }
 
-export async function getPendingLeads(options: { page: number; limit: number }) {
+export async function getPendingLeads(options: {
+  page: number;
+  limit: number;
+  demoOnly?: boolean;
+}) {
   const page = Math.max(1, options.page);
   const limit = Math.min(50, Math.max(1, options.limit));
   const skip = (page - 1) * limit;
 
-  const filter = { allocationStatus: ALLOCATION_STATUSES.PENDING_ALLOCATION };
+  const filter: Record<string, unknown> = {
+    allocationStatus: ALLOCATION_STATUSES.PENDING_ALLOCATION,
+    ...(options.demoOnly ? { isDemo: true } : {}),
+  };
 
   const [items, total] = await Promise.all([
     LeadModel.find(filter)

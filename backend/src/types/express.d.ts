@@ -5,6 +5,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: 'ADMIN' | 'EVALUATOR';
+  isDemo?: boolean;
+  evalTokenId?: string;
 }
 
 declare global {

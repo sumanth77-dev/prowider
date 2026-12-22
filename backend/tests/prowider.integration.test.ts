@@ -7,6 +7,7 @@ import {
   connectDatabase,
   disconnectDatabase,
   ensureIndexes,
+  EvaluationTokenModel,
   LeadAssignmentModel,
   LeadModel,
   NOTIFICATION_STATUSES,
@@ -49,6 +50,7 @@ describe('Prowider — Complete End-to-End, Allocation, Concurrency & Security S
       AllocationStateModel.deleteMany({}),
       ProviderModel.deleteMany({}),
       ServiceModel.deleteMany({}),
+      EvaluationTokenModel.deleteMany({}),
     ]);
     await seedDatabase({
       adminEmail: TEST_ADMIN_EMAIL,
@@ -648,5 +650,135 @@ describe('Prowider — Complete End-to-End, Allocation, Concurrency & Security S
       .sort();
     // Next from cursor=2 in [P2, P3, P4] picks P4 then wraps to P2
     expect(secondOpt).toEqual(['P2', 'P4']);
+  });
+
+  it('25. supports zero-login evaluation token exchange, strict role isolation, PII hiding, and instant revocation', async () => {
+    const s1 = await getServiceId(SERVICE_CODES.SERVICE_1);
+    const p1 = await getProvider('P1');
+
+    // Create a real (non-demo) customer lead first
+    const realLeadRes = await request(app).post('/api/leads').send({
+      customerName: 'Confidential Real Customer',
+      mobileNumber: '9888877777',
+      city: 'Mumbai',
+      serviceId: s1,
+      description: 'Real production customer enquiry that evaluators must not see.',
+    });
+    expect(realLeadRes.status).toBe(201);
+
+    // Admin creates an expiring, revocable evaluation token
+    const tokenRes = await authAgent
+      .post('/api/admin/evaluation-tokens')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ label: 'Intern Eval Batch', expiresInDays: 7 });
+    expect(tokenRes.status).toBe(201);
+    const rawEvalToken = tokenRes.body.data.token as string;
+    const tokenId = tokenRes.body.data.id as string;
+    expect(rawEvalToken.length).toBeGreaterThanOrEqual(24);
+
+    // Token must be stored only as a SHA-256 hash, never plaintext
+    const storedToken = await EvaluationTokenModel.findById(tokenId).lean();
+    expect(storedToken?.tokenHash).not.toBe(rawEvalToken);
+
+    // Evaluator browser exchanges link token without password
+    const evalAgent = request.agent(app);
+    const exchangeRes = await evalAgent
+      .post('/api/auth/evaluator-session')
+      .send({ token: rawEvalToken });
+    expect(exchangeRes.status).toBe(200);
+    expect(exchangeRes.body.data.user.role).toBe('EVALUATOR');
+    expect(exchangeRes.body.data.user.isDemo).toBe(true);
+    const evalCsrf = exchangeRes.body.data.csrfToken as string;
+
+    // Multiple evaluators can exchange the same token independently
+    const evalAgent2 = request.agent(app);
+    const exchangeRes2 = await evalAgent2
+      .post('/api/auth/evaluator-session')
+      .send({ token: rawEvalToken });
+    expect(exchangeRes2.status).toBe(200);
+    expect(exchangeRes2.body.data.user.id).not.toBe(exchangeRes.body.data.user.id);
+
+    // Evaluator submits a lead via /api/leads — automatically tagged isDemo: true
+    const demoLeadRes = await evalAgent.post('/api/leads').send({
+      customerName: 'Demo Form Customer',
+      mobileNumber: '9777766666',
+      city: 'Bengaluru',
+      serviceId: s1,
+      description: 'Submitted by evaluator through public request-service form.',
+    });
+    expect(demoLeadRes.status).toBe(201);
+
+    // Evaluator dashboard & provider leads MUST show demo lead and HIDE real customer lead
+    const p1LeadsEval = await evalAgent.get(`/api/providers/${String(p1._id)}/leads`);
+    expect(p1LeadsEval.status).toBe(200);
+    const names = p1LeadsEval.body.data.items.map((l: any) => l.customerName);
+    expect(names).toContain('Demo Form Customer');
+    expect(names).not.toContain('Confidential Real Customer');
+
+    // Evaluator summary reflects only demo enquiries
+    const evalSummary = await evalAgent.get('/api/dashboard/summary');
+    expect(evalSummary.status).toBe(200);
+    expect(evalSummary.body.data.totalEnquiries).toBe(1);
+
+    // Evaluator can run testing tools (concurrent leads & payment simulations)
+    const testLeadsRes = await evalAgent
+      .post('/api/test/generate-leads')
+      .set('X-CSRF-Token', evalCsrf)
+      .send({ count: 2, serviceCode: 'SERVICE_1' });
+    expect(testLeadsRes.status).toBe(200);
+    expect(testLeadsRes.body.data.successful).toBe(2);
+
+    // Evaluator is BLOCKED from production subscription initiation & admin token endpoints
+    const prodSub = await evalAgent
+      .post('/api/subscribe')
+      .set('X-CSRF-Token', evalCsrf)
+      .send({ providerId: String(p1._id), amount: 2999, currency: 'INR' });
+    expect(prodSub.status).toBe(403);
+
+    const adminList = await evalAgent.get('/api/admin/evaluation-tokens');
+    expect(adminList.status).toBe(403);
+
+    // Revoking the token immediately rejects new exchanges AND existing evaluator sessions
+    const revokeRes = await authAgent
+      .delete(`/api/admin/evaluation-tokens/${tokenId}`)
+      .set('X-CSRF-Token', csrfToken);
+    expect(revokeRes.status).toBe(200);
+
+    const meAfterRevoke = await evalAgent.get('/api/auth/me');
+    expect(meAfterRevoke.status).toBe(401);
+
+    const reExchange = await request(app)
+      .post('/api/auth/evaluator-session')
+      .send({ token: rawEvalToken });
+    expect(reExchange.status).toBe(401);
+  });
+
+  it('26. supports env-configured EVALUATION_ACCESS_TOKEN and rejects disabled/invalid tokens', async () => {
+    const envToken = 'env-eval-token-for-testing-at-least-32-chars';
+    process.env.EVALUATION_ACCESS_ENABLED = 'true';
+    process.env.EVALUATION_ACCESS_TOKEN = envToken;
+    resetEnvCache();
+
+    const okRes = await request(app)
+      .post('/api/auth/evaluator-session')
+      .send({ token: envToken });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data.user.role).toBe('EVALUATOR');
+
+    const badRes = await request(app)
+      .post('/api/auth/evaluator-session')
+      .send({ token: 'wrong-token-of-sufficient-length-123456' });
+    expect(badRes.status).toBe(401);
+
+    process.env.EVALUATION_ACCESS_ENABLED = 'false';
+    resetEnvCache();
+    const disabledRes = await request(app)
+      .post('/api/auth/evaluator-session')
+      .send({ token: envToken });
+    expect(disabledRes.status).toBe(403);
+
+    delete process.env.EVALUATION_ACCESS_TOKEN;
+    process.env.EVALUATION_ACCESS_ENABLED = 'true';
+    resetEnvCache();
   });
 });

@@ -12,9 +12,11 @@ interface JwtPayload {
   email: string;
   name: string;
   role: 'ADMIN' | 'EVALUATOR';
+  isDemo?: boolean;
+  evalTokenId?: string;
 }
 
-export function signAuthToken(user: AuthUser): string {
+export function signAuthToken(user: AuthUser, expiresInOverride?: string): string {
   const env = getEnv();
   return jwt.sign(
     {
@@ -22,13 +24,52 @@ export function signAuthToken(user: AuthUser): string {
       email: user.email,
       name: user.name,
       role: user.role,
+      ...(user.isDemo ? { isDemo: true } : {}),
+      ...(user.evalTokenId ? { evalTokenId: user.evalTokenId } : {}),
     },
     env.JWT_SECRET,
     {
-      expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+      expiresIn: (expiresInOverride ?? env.JWT_EXPIRES_IN) as jwt.SignOptions['expiresIn'],
       algorithm: 'HS256',
     }
   );
+}
+
+function decodeCookieUser(req: Request): AuthUser | null {
+  const token = req.cookies?.[AUTH_COOKIE_NAME] as string | undefined;
+  if (!token) {
+    return null;
+  }
+
+  const env = getEnv();
+  const decoded = jwt.verify(token, env.JWT_SECRET, {
+    algorithms: ['HS256'],
+  }) as JwtPayload;
+
+  if (!decoded.sub || !decoded.email || !decoded.role) {
+    return null;
+  }
+
+  return {
+    id: decoded.sub,
+    email: decoded.email,
+    name: decoded.name,
+    role: decoded.role,
+    isDemo: Boolean(decoded.isDemo),
+    evalTokenId: decoded.evalTokenId,
+  };
+}
+
+export function attachOptionalAuth(req: Request, _res: Response, next: NextFunction): void {
+  try {
+    const user = decodeCookieUser(req);
+    if (user) {
+      req.user = user;
+    }
+  } catch {
+    // Public endpoint: ignore invalid/expired session cookie
+  }
+  next();
 }
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
@@ -39,22 +80,13 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
 
   try {
-    const env = getEnv();
-    const decoded = jwt.verify(token, env.JWT_SECRET, {
-      algorithms: ['HS256'],
-    }) as JwtPayload;
-
-    if (!decoded.sub || !decoded.email || !decoded.role) {
+    const user = decodeCookieUser(req);
+    if (!user) {
       next(new AppError(401, 'UNAUTHORIZED', 'Invalid authentication session'));
       return;
     }
 
-    req.user = {
-      id: decoded.sub,
-      email: decoded.email,
-      name: decoded.name,
-      role: decoded.role,
-    };
+    req.user = user;
     next();
   } catch {
     next(new AppError(401, 'UNAUTHORIZED', 'Session expired or invalid'));

@@ -14,6 +14,7 @@ export interface CreateLeadInput {
   serviceId: string;
   description: string;
   simulateNotificationFailure?: boolean;
+  isDemo?: boolean;
 }
 
 export interface CreateLeadResult {
@@ -88,6 +89,7 @@ export async function createAndAllocateLead(
       allocationStatus: ALLOCATION_STATUSES.PENDING_ALLOCATION,
       pendingReason: null,
       allocatedAt: null,
+      isDemo: Boolean(input.isDemo),
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {

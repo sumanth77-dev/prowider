@@ -82,6 +82,7 @@ export async function generateConcurrentTestLeads(params: {
       city,
       serviceId: String(service._id),
       description: `Automated evaluation test enquiry #${idx + 1} for ${service.name} (${service.code}).`,
+      isDemo: true,
     });
   });
 
@@ -360,6 +361,7 @@ export async function simulateNotificationFailure(params: {
     serviceId: String(service._id),
     description: 'Simulated notification delivery failure test enquiry.',
     simulateNotificationFailure: true,
+    isDemo: true,
   });
 
   const notifications = await NotificationModel.find({

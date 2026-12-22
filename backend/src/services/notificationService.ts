@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import {
   INotificationDocument,
+  LeadModel,
   NOTIFICATION_STATUSES,
   NotificationModel,
   Types,
@@ -283,12 +284,23 @@ export async function retryNotificationById(
   };
 }
 
-export async function listFailedNotifications(options: { page: number; limit: number }) {
+export async function listFailedNotifications(options: {
+  page: number;
+  limit: number;
+  demoOnly?: boolean;
+}) {
   const page = Math.max(1, options.page);
   const limit = Math.min(50, Math.max(1, options.limit));
   const skip = (page - 1) * limit;
 
-  const filter = { status: NOTIFICATION_STATUSES.FAILED };
+  let filter: Record<string, unknown> = { status: NOTIFICATION_STATUSES.FAILED };
+  if (options.demoOnly) {
+    const demoLeadIds = await LeadModel.find({ isDemo: true }).distinct('_id');
+    filter = {
+      status: NOTIFICATION_STATUSES.FAILED,
+      leadId: { $in: demoLeadIds },
+    };
+  }
 
   const [items, total] = await Promise.all([
     NotificationModel.find(filter)

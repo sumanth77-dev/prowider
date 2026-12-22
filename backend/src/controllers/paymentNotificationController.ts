@@ -1,4 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
+import { LeadModel, NotificationModel } from '@prowider/database';
+import { AppError } from '../utils/errors';
 import {
   assertValidWebhookSignature,
   initiateSubscriptionPayment,
@@ -57,7 +59,8 @@ export async function getFailedNotificationsController(
 ): Promise<void> {
   try {
     const { page, limit } = req.query as unknown as { page: number; limit: number };
-    const data = await listFailedNotifications({ page, limit });
+    const demoOnly = Boolean(req.user?.role === 'EVALUATOR' && req.user?.isDemo);
+    const data = await listFailedNotifications({ page, limit, demoOnly });
     sendSuccess(res, 200, 'Failed notifications retrieved', data);
   } catch (err) {
     next(err);
@@ -71,6 +74,16 @@ export async function retryNotificationController(
 ): Promise<void> {
   try {
     const { id } = req.params as { id: string };
+    if (req.user?.role === 'EVALUATOR' && req.user?.isDemo) {
+      const notif = await NotificationModel.findById(id).select('leadId').lean();
+      if (!notif) {
+        throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found');
+      }
+      const lead = await LeadModel.findById(notif.leadId).select('isDemo').lean();
+      if (!lead || !lead.isDemo) {
+        throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Demo notification not found');
+      }
+    }
     const clearSimulation = req.body?.clearFailureSimulation === true;
     const result = await retryNotificationById(id, {
       clearFailureSimulation: clearSimulation,

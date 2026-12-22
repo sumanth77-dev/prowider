@@ -1,9 +1,13 @@
 import { Router } from 'express';
 import { checkTransactionSupport, getDatabaseHealth } from '@prowider/database';
 import {
+  createEvaluationTokenController,
+  evaluatorSessionController,
+  listEvaluationTokensController,
   loginController,
   logoutController,
   meController,
+  revokeEvaluationTokenController,
 } from '../controllers/authController';
 import {
   createLeadController,
@@ -28,12 +32,14 @@ import {
   testPaymentInvalidSignatureController,
   testPaymentSuccessController,
 } from '../controllers/testToolsController';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { attachOptionalAuth, requireAuth, requireRole } from '../middleware/auth';
 import { requireCsrf } from '../middleware/csrf';
 import { createLoginLimiter, createPublicLeadLimiter } from '../middleware/rateLimit';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
+  createEvaluationTokenSchema,
   createLeadSchema,
+  evaluatorSessionSchema,
   idParamSchema,
   loginSchema,
   paginationQuerySchema,
@@ -70,6 +76,7 @@ export function createApiRouter(): Router {
   router.post(
     '/leads',
     publicLeadLimiter,
+    attachOptionalAuth,
     validateBody(createLeadSchema),
     createLeadController
   );
@@ -81,8 +88,38 @@ export function createApiRouter(): Router {
     validateBody(loginSchema),
     loginController
   );
+  router.post(
+    '/auth/evaluator-session',
+    loginLimiter,
+    validateBody(evaluatorSessionSchema),
+    evaluatorSessionController
+  );
   router.post('/auth/logout', requireAuth, requireCsrf, logoutController);
   router.get('/auth/me', requireAuth, meController);
+
+  // Admin-only evaluation token management
+  router.get(
+    '/admin/evaluation-tokens',
+    requireAuth,
+    requireRole('ADMIN'),
+    listEvaluationTokensController
+  );
+  router.post(
+    '/admin/evaluation-tokens',
+    requireAuth,
+    requireRole('ADMIN'),
+    requireCsrf,
+    validateBody(createEvaluationTokenSchema),
+    createEvaluationTokenController
+  );
+  router.delete(
+    '/admin/evaluation-tokens/:id',
+    requireAuth,
+    requireRole('ADMIN'),
+    requireCsrf,
+    validateParams(idParamSchema),
+    revokeEvaluationTokenController
+  );
 
   // Payment webhook (public endpoint strictly verified via HMAC-SHA256 raw-body signature)
   router.post(
@@ -121,11 +158,11 @@ export function createApiRouter(): Router {
     getPendingLeadsController
   );
 
-  // Protected Subscription & Payment initiation
+  // Production Subscription & Payment initiation (ADMIN only — evaluators use /api/test/payment/*)
   router.post(
     '/subscribe',
     requireAuth,
-    requireRole('ADMIN', 'EVALUATOR'),
+    requireRole('ADMIN'),
     requireCsrf,
     validateBody(subscribeSchema),
     subscribeController
