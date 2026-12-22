@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "migrate": "node dist/migrations/run.js",
-    "seed": "node dist/seeds/run.js"
+    "seed": "node dist/seeds/run.js",
+    "eval:token": "node dist/seeds/createEvalToken.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

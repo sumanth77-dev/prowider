@@ -21,6 +21,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: 'ADMIN' | 'EVALUATOR';
+  isDemo?: boolean;
 }
 
 export interface AssignedProviderRef {

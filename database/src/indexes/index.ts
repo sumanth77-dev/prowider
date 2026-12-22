@@ -1,6 +1,7 @@
 import {
   AdminUserModel,
   AllocationStateModel,
+  EvaluationTokenModel,
   LeadAssignmentModel,
   LeadModel,
   MigrationModel,
@@ -25,5 +26,6 @@ export async function ensureIndexes(): Promise<void> {
     NotificationModel.syncIndexes(),
     AdminUserModel.syncIndexes(),
     MigrationModel.syncIndexes(),
+    EvaluationTokenModel.syncIndexes(),
   ]);
 }

@@ -124,6 +124,7 @@ export interface ILead {
   allocationStatus: AllocationStatus;
   pendingReason: PendingReason | null;
   allocatedAt: Date | null;
+  isDemo: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -149,6 +150,7 @@ const leadSchema = new Schema<ILeadDocument>(
       default: null,
     },
     allocatedAt: { type: Date, default: null },
+    isDemo: { type: Boolean, required: true, default: false },
   },
   { timestamps: true, versionKey: false }
 );
@@ -156,6 +158,7 @@ const leadSchema = new Schema<ILeadDocument>(
 // Core uniqueness invariant: same mobile number cannot enquire for the same service twice
 leadSchema.index({ normalizedMobile: 1, serviceId: 1 }, { unique: true });
 leadSchema.index({ allocationStatus: 1, createdAt: 1 });
+leadSchema.index({ isDemo: 1, allocationStatus: 1, createdAt: 1 });
 leadSchema.index({ serviceId: 1, createdAt: -1 });
 leadSchema.index({ createdAt: -1 });
 
@@ -451,3 +454,36 @@ const migrationSchema = new Schema<IMigrationDocument>(
 
 export const MigrationModel: Model<IMigrationDocument> =
   models.Migration || model<IMigrationDocument>('Migration', migrationSchema);
+
+/* 12. EvaluationToken (hashed, expiring, revocable shareable demo access tokens) */
+export interface IEvaluationToken {
+  tokenHash: string;
+  label: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  usageCount: number;
+  lastUsedAt: Date | null;
+  createdBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export interface IEvaluationTokenDocument extends IEvaluationToken, Document {}
+
+const evaluationTokenSchema = new Schema<IEvaluationTokenDocument>(
+  {
+    tokenHash: { type: String, required: true, unique: true, trim: true },
+    label: { type: String, required: true, trim: true, maxlength: 120 },
+    expiresAt: { type: Date, required: true },
+    revokedAt: { type: Date, default: null },
+    usageCount: { type: Number, required: true, default: 0, min: 0 },
+    lastUsedAt: { type: Date, default: null },
+    createdBy: { type: String, default: null },
+  },
+  { timestamps: true, versionKey: false }
+);
+
+evaluationTokenSchema.index({ revokedAt: 1, expiresAt: 1 });
+
+export const EvaluationTokenModel: Model<IEvaluationTokenDocument> =
+  models.EvaluationToken ||
+  model<IEvaluationTokenDocument>('EvaluationToken', evaluationTokenSchema);

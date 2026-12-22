@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useAuthSession } from '@/components/AuthGuard';
 import { fetchServices, submitLead } from '@/services/api';
 import { ApiClientError } from '@/lib/apiClient';
 import { CreateLeadResponse } from '@/types/api';
@@ -49,6 +50,7 @@ type EnquiryFormValues = z.infer<typeof enquirySchema>;
 export default function RequestServicePage() {
   const [submittedResult, setSubmittedResult] = useState<CreateLeadResponse | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const { data: sessionUser } = useAuthSession();
 
   const {
     data: services,
@@ -99,7 +101,7 @@ export default function RequestServicePage() {
   }
 
   return (
-    <AppShell minimal>
+    <AppShell user={sessionUser ?? null} minimal={!sessionUser}>
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:py-14">
         <div className="mb-8">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">

@@ -32,8 +32,15 @@ Error responses include a structured error code:
 ## Authentication
 
 - `POST /api/auth/login` — Rate-limited login; sets HTTP-only JWT cookie (`prowider_session`) and CSRF cookie (`prowider_csrf`).
+- `POST /api/auth/evaluator-session` — Rate-limited exchange of an expiring/revocable evaluation access token for a restricted HTTP-only `EVALUATOR` demo session cookie.
 - `POST /api/auth/logout` — Clears session & CSRF cookies (requires auth + `X-CSRF-Token`).
-- `GET /api/auth/me` — Returns current authenticated user + CSRF token.
+- `GET /api/auth/me` — Returns current authenticated user + CSRF token (validates active revocation status for evaluator tokens).
+
+## Admin-Only Evaluation Token Management (`ADMIN` Role)
+
+- `GET /api/admin/evaluation-tokens` — Lists hashed token metadata (expiry, usage count, revocation status).
+- `POST /api/admin/evaluation-tokens` *(CSRF)* — Generates a new unguessable expiring token (returned once; only SHA-256 hash is stored).
+- `DELETE /api/admin/evaluation-tokens/:id` *(CSRF)* — Immediately revokes a token and invalidates active evaluator sessions linked to it.
 
 ## Dashboard (Auth Required)
 

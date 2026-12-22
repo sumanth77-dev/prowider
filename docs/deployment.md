@@ -33,6 +33,16 @@ Target stack: **MongoDB Atlas** (database), **Render** (backend), **Vercel** (fr
   - `COOKIE_SAME_SITE=lax`
   - `ADMIN_EMAIL=<evaluator-email>`
   - `ADMIN_PASSWORD=<strong-password>`
+  - `EVALUATION_ACCESS_ENABLED=true`
+  - `EVALUATION_SESSION_TTL=8h`
+  - *(Optional env-based fallback token if not generating via DB CLI)*: `EVALUATION_ACCESS_TOKEN=<random-24+-char-token>` and `EVALUATION_TOKEN_EXPIRES_AT=<ISO-8601-expiry>`
+
+To generate a revocable DB-backed evaluation link token:
+```bash
+npm run build:db
+npm run eval:token -- "Internship Evaluation" 30
+```
+Shareable URL format: `https://<your-vercel-app>.vercel.app/evaluate?token=<TOKEN>` (or `/evaluate/<TOKEN>`).
 
 ## 3. Frontend Deployment (Vercel)
 

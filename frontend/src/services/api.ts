@@ -39,6 +39,18 @@ export async function loginRequest(email: string, password: string) {
   return res.data;
 }
 
+export async function exchangeEvaluatorToken(token: string) {
+  const res = await apiFetch<{ user: AuthUser; csrfToken: string }>(
+    '/api/auth/evaluator-session',
+    {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }
+  );
+  setCsrfToken(res.data.csrfToken);
+  return res.data;
+}
+
 export async function logoutRequest() {
   const res = await apiFetch<null>('/api/auth/logout', { method: 'POST' });
   setCsrfToken(null);

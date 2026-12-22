@@ -20,7 +20,8 @@
     "typecheck": "npm run typecheck --workspace=@prowider/database && npm run typecheck --workspace=@prowider/backend && npm run typecheck --workspace=@prowider/frontend",
     "test": "npm run test --workspace=@prowider/backend",
     "db:migrate": "npm run migrate --workspace=@prowider/database",
-    "db:seed": "npm run seed --workspace=@prowider/database"
+    "db:seed": "npm run seed --workspace=@prowider/database",
+    "eval:token": "npm run eval:token --workspace=@prowider/database"
   },
   "engines": {
     "node": ">=20.0.0",

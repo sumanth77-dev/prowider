@@ -93,7 +93,11 @@ export function AppShell({ children, user, minimal = false }: AppShellProps) {
               <>
                 <div className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 border border-teal-200">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{user.name}</span>
+                  <span>
+                    {user.role === 'EVALUATOR' && user.isDemo
+                      ? `Demo Mode · ${user.name}`
+                      : user.name}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -108,9 +112,9 @@ export function AppShell({ children, user, minimal = false }: AppShellProps) {
             ) : !minimal ? (
               <Link
                 href="/login"
-                className="inline-flex items-center rounded-lg bg-blue-900 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
               >
-                Evaluator Login
+                Admin Login
               </Link>
             ) : (
               <Link
@@ -170,9 +174,9 @@ export function AppShell({ children, user, minimal = false }: AppShellProps) {
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="block rounded-lg bg-blue-900 px-3 py-2.5 text-center text-sm font-medium text-white"
+                  className="block rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center text-sm font-medium text-slate-700"
                 >
-                  Evaluator Login
+                  Admin Login
                 </Link>
               )}
             </div>
